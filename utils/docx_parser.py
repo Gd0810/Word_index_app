@@ -3,6 +3,7 @@ from docx.oxml.ns import qn
 from lxml import etree
 import zipfile
 import re
+from typing import Dict, List
 
 
 HEADING_STYLES = {
@@ -14,10 +15,12 @@ HEADING_STYLES = {
     "heading 6": 6,
 }
 
+HEADING_NUMBER_RE = re.compile(r"^\d+(\.\d+)*[\)\.]?\s+\S+")
+
 
 def get_heading_level(paragraph):
     """Detect heading level from paragraph style."""
-    style_name = paragraph.style.name.lower().strip()
+    style_name = (paragraph.style.name or "").lower().strip()
 
     if style_name in HEADING_STYLES:
         return HEADING_STYLES[style_name]
@@ -35,10 +38,16 @@ def get_heading_level(paragraph):
             if val is not None:
                 return int(val) + 1
 
+    # Fallback: infer level from numbering pattern like "1.2.3 Title"
+    text = paragraph.text.strip()
+    if HEADING_NUMBER_RE.match(text):
+        level = text.split()[0].strip(").")
+        return max(1, min(level.count(".") + 1, 6))
+
     return None
 
 
-def get_real_page_numbers(docx_path):
+def get_real_page_numbers(docx_path: str, doc: Document) -> Dict[int, int]:
     """
     Extract real page numbers by scanning the raw document XML for
     page break markers and mapping each paragraph index to its page.
@@ -59,40 +68,30 @@ def get_real_page_numbers(docx_path):
     body = root.find(f"{{{ns}}}body")
 
     page = 1
-    para_page_map = {}
-    para_index = 0
+    raw_pages: List[int] = []
 
     def walk_para_children(para_element):
-        """Walk inside a paragraph to find page-break signals."""
+        """Count page breaks in a paragraph in document order."""
         nonlocal page
         for child in para_element.iter():
             local = etree.QName(child.tag).localname if child.tag else ""
             if local == "lastRenderedPageBreak":
                 page += 1
-            elif local == "br":
-                br_type = child.get(f"{{{ns}}}type", "")
-                if br_type == "page":
-                    page += 1
+            elif local == "br" and child.get(f"{{{ns}}}type", "") == "page":
+                page += 1
 
     if body is not None:
         for element in body:
             local = etree.QName(element.tag).localname if element.tag else ""
             if local == "p":
-                # Record page BEFORE scanning for breaks inside this paragraph
-                # (breaks at start of paragraph belong to the NEXT page)
-                recorded_page = page
+                raw_pages.append(page)
                 walk_para_children(element)
-                para_page_map[para_index] = recorded_page
-                para_index += 1
-            elif local == "tbl":
-                # Tables contain rows > cells > paragraphs
-                for row in element.iter(f"{{{ns}}}tr"):
-                    for cell in row.iter(f"{{{ns}}}tc"):
-                        for p in cell.findall(f"{{{ns}}}p"):
-                            recorded_page = page
-                            walk_para_children(p)
-                            para_page_map[para_index] = recorded_page
-                            para_index += 1
+
+    # `doc.paragraphs` includes body paragraphs in order (no table cell paragraphs).
+    # We only mapped body-level <w:p>, so indexes align directly.
+    para_page_map: Dict[int, int] = {}
+    for i, _ in enumerate(doc.paragraphs):
+        para_page_map[i] = raw_pages[i] if i < len(raw_pages) else (raw_pages[-1] if raw_pages else 1)
 
     return para_page_map
 
@@ -104,7 +103,7 @@ def extract_headings(docx_path):
     Text is taken exactly as written — no numbering added.
     """
     doc = Document(docx_path)
-    para_page_map = get_real_page_numbers(docx_path)
+    para_page_map = get_real_page_numbers(docx_path, doc)
 
     headings = []
     for i, para in enumerate(doc.paragraphs):
