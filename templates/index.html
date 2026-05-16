@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Word Index Generator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+  <div class="app-wrapper">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-icon">📄</div>
+      <div>
+        <h1>Word Index Generator</h1>
+        <p>Upload a .docx file and get a beautifully formatted index page</p>
+      </div>
+    </header>
+
+    <!-- Upload Zone -->
+    <section class="card" id="upload-section">
+      <h2 class="card-title">Step 1 — Upload Your Document</h2>
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-icon">📂</div>
+        <p class="drop-text">Drag & drop your <strong>.docx</strong> file here</p>
+        <p class="drop-sub">or</p>
+        <label class="btn btn-outline" for="fileInput">Browse File</label>
+        <input type="file" id="fileInput" accept=".docx" hidden />
+      </div>
+      <div class="file-info" id="fileInfo" style="display:none">
+        <span class="file-badge">📄</span>
+        <span id="fileName"></span>
+        <button class="btn-icon" id="removeFile" title="Remove">✕</button>
+      </div>
+      <div id="uploadError" class="error-box" style="display:none"></div>
+    </section>
+
+    <!-- Settings -->
+    <section class="card" id="settings-section" style="display:none">
+      <h2 class="card-title">Step 2 — Customize</h2>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="tocTitle">Index Title</label>
+          <input type="text" id="tocTitle" value="Table of Contents" placeholder="e.g. Table of Contents" />
+        </div>
+        <div class="field">
+          <label for="outputFormat">Output Format</label>
+          <select id="outputFormat">
+            <option value="docx">Word Document (.docx)</option>
+            <option value="pdf">PDF Document (.pdf)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Preview -->
+    <section class="card" id="preview-section" style="display:none">
+      <h2 class="card-title">Step 3 — Preview Headings</h2>
+      <p class="hint">Edit page numbers if needed before generating.</p>
+      <div class="toc-preview" id="tocPreview"></div>
+
+      <div class="action-row">
+        <button class="btn btn-primary" id="generateBtn">
+          <span>⚙️</span> Generate Index File
+        </button>
+      </div>
+    </section>
+
+    <!-- Result -->
+    <section class="card success-card" id="result-section" style="display:none">
+      <div class="success-icon">✅</div>
+      <h2>Index Generated!</h2>
+      <p>Your index file is ready to download.</p>
+      <a class="btn btn-success" id="downloadLink" href="#">⬇ Download Index File</a>
+      <button class="btn btn-outline" id="startOver">Start Over</button>
+    </section>
+
+    <!-- Loader -->
+    <div class="loader-overlay" id="loader" style="display:none">
+      <div class="spinner"></div>
+      <p id="loaderText">Processing…</p>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
